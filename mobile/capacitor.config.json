@@ -1,0 +1,12 @@
+{
+  "appId": "com.radiant.exiumrx",
+  "appName": "Exium Rx Tracker",
+  "webDir": "www",
+  "server": {
+    "url": "http://10.0.2.2:8090",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

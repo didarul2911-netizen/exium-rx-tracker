@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: exium-rx-tracker
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: waitress-serve --host=0.0.0.0 --port=$PORT --threads=8 app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: RX_SECRET_KEY
+        generateValue: true
+      - key: RX_ADMIN_PASSWORD
+        value: Exium MUPS
+      - key: DATABASE_URL
+        fromDatabase:
+          name: exium-rx-db
+          property: connectionString
+
+databases:
+  - name: exium-rx-db
+    plan: free
+    databaseName: exium_rx
+    user: exium_user

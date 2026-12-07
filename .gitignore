@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/rx_app.db
+data/rx_app.db-*
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+mobile/www/
+.DS_Store
+Thumbs.db

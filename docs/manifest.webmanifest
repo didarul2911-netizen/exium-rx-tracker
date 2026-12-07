@@ -1,0 +1,25 @@
+{
+  "name": "Exium Rx Tracker",
+  "short_name": "Exium Rx",
+  "description": "Daily Exium (EMP & EXM) Prescription Entry, Approval, and Hierarchy Reporting App",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#ea580c",
+  "icons": [
+    {
+      "src": "./static/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./static/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

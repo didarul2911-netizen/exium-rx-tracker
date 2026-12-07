@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#ea580c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Exium Rx">
+    <title>Exium Rx Tracker — Daily Exium Prescription Portal</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" href="./static/img/icon-192.png">
+    <link rel="apple-touch-icon" href="./static/img/icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="./static/css/app.css">
+    <script>window.EXIUM_STATIC_MODE = false; window.EXIUM_DEFAULT_CLOUD_URL = "";</script>
+</head>
+<body class="min-h-screen flex flex-col bg-[#f4f6fb] text-slate-900 antialiased selection:bg-orange-500 selection:text-white">
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- =============================================================== -->
+    <!-- VIEW 1: LOGIN SCREEN                                            -->
+    <!-- =============================================================== -->
+    <div id="login-view" class="min-h-screen flex flex-col bg-[#eef2f7]">
+        <header class="w-full bg-white border-b border-slate-200 px-4 sm:px-8 py-3 flex items-center justify-between shadow-xs">
+            <div class="flex items-center gap-3">
+                <img src="./static/img/exium-logo.png" alt="Exium MUPS" class="h-9 sm:h-11 w-auto object-contain">
+                <div class="border-l-2 border-slate-200 pl-3">
+                    <h1 class="text-sm sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">Exium Rx Tracker</h1>
+                    <p class="text-[11px] font-semibold text-orange-600 leading-none mt-0.5">EXM &amp; EMP Daily Prescription System</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btn-install-login" onclick="triggerInstallApp()" class="hidden px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer">
+                    Install App
+                </button>
+                <button onclick="openAdminLoginModal()" class="px-3.5 sm:px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition shadow-xs cursor-pointer">
+                    National Overview
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-6 sm:py-10 flex flex-col justify-center">
+            <div class="bg-white rounded-3xl shadow-xl border border-slate-200/80 p-5 sm:p-8 space-y-6">
+                <div class="border-b border-slate-100 pb-4">
+                    <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight">Field Force Login</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">Select your role and confirm your identity to open your workspace.</p>
+                </div>
+
+                <!-- Step 1: Role Selection (No Icons inside role buttons) -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">1. Select Your Role</span>
+                        <span id="login-role-status" class="text-xs font-semibold text-slate-400">Choose one</span>
+                    </div>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                        <button type="button" onclick="selectLoginRole('MIO')" id="role-btn-MIO" class="role-card p-3.5 sm:p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 hover:border-emerald-600 text-left transition cursor-pointer">
+                            <div class="text-sm sm:text-base font-extrabold text-emerald-950">Sr. / MIO</div>
+                            <div class="text-[11px] font-bold text-emerald-700 mt-0.5">Daily Rx Entry</div>
+                        </button>
+                        <button type="button" onclick="selectLoginRole('RH')" id="role-btn-RH" class="role-card p-3.5 sm:p-4 rounded-2xl border-2 border-purple-200 bg-purple-50/40 hover:border-purple-600 text-left transition cursor-pointer">
+                            <div class="text-sm sm:text-base font-extrabold text-purple-950">Regional Head</div>
+                            <div class="text-[11px] font-bold text-purple-700 mt-0.5">Approve &amp; Reports</div>
+                        </button>
+                        <button type="button" onclick="selectLoginRole('ZH')" id="role-btn-ZH" class="role-card p-3.5 sm:p-4 rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 hover:border-indigo-600 text-left transition cursor-pointer">
+                            <div class="text-sm sm:text-base font-extrabold text-indigo-950">Zonal Head</div>
+                            <div class="text-[11px] font-bold text-indigo-700 mt-0.5">Zone Reports</div>
+                        </button>
+                        <button type="button" onclick="selectLoginRole('DH')" id="role-btn-DH" class="role-card p-3.5 sm:p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/40 hover:border-blue-600 text-left transition cursor-pointer">
+                            <div class="text-sm sm:text-base font-extrabold text-blue-950">Divisional Head</div>
+                            <div class="text-[11px] font-bold text-blue-700 mt-0.5">Division Reports</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Location or Quick SAP Lookup -->
+                <div id="login-locator-section" class="hidden space-y-4 pt-4 border-t border-slate-100 fade-in">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">2. Find Your Account</span>
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start">
+                            <button type="button" id="mode-btn-sap" onclick="switchLoginMode('sap')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition cursor-pointer">Quick SAP Code</button>
+                            <button type="button" id="mode-btn-location" onclick="switchLoginMode('location')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">Select Location</button>
+                        </div>
+                    </div>
+
+                    <!-- Mode A: Quick SAP Lookup -->
+                    <div id="login-mode-sap" class="space-y-3">
+                        <div class="flex gap-2">
+                            <input type="text" id="sap-lookup-input" inputmode="numeric" placeholder="Enter your SAP Code (e.g., 3012 or 1745)..." oninput="onSapInputDebounced()" onkeydown="if(event.key==='Enter'){event.preventDefault(); lookupSapNow();}" class="flex-1 bg-slate-50 border-2 border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none">
+                            <button type="button" onclick="lookupSapNow()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer">Find</button>
+                        </div>
+                        <div id="sap-matches-list" class="space-y-2"></div>
+                        <p class="text-[11px] text-slate-400">Tip: Don't know your SAP Code? Switch to <strong>Select Location</strong> above.</p>
+                    </div>
+
+                    <!-- Mode B: Cascading Location Dropdowns -->
+                    <div id="login-mode-location" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div id="grp-div" class="space-y-1">
+                            <label class="text-[11px] font-bold text-blue-700 uppercase">Division</label>
+                            <select id="sel-div" onchange="onLoginDivChange(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                <option value="">-- Division --</option>
+                            </select>
+                        </div>
+                        <div id="grp-zone" class="hidden space-y-1">
+                            <label class="text-[11px] font-bold text-indigo-700 uppercase">Zone</label>
+                            <select id="sel-zone" onchange="onLoginZoneChange(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                <option value="">-- Zone --</option>
+                            </select>
+                        </div>
+                        <div id="grp-reg" class="hidden space-y-1">
+                            <label class="text-[11px] font-bold text-purple-700 uppercase">Region</label>
+                            <select id="sel-reg" onchange="onLoginRegChange(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                <option value="">-- Region --</option>
+                            </select>
+                        </div>
+                        <div id="grp-terr" class="hidden space-y-1">
+                            <label class="text-[11px] font-bold text-emerald-700 uppercase">Territory</label>
+                            <select id="sel-terr" onchange="onLoginTerrChange(this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                <option value="">-- Territory --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Identity Card & PIN -->
+                <div id="login-pin-section" class="hidden pt-4 border-t border-slate-100 fade-in">
+                    <form onsubmit="event.preventDefault(); submitLogin();" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div id="login-avatar" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-900 text-white font-extrabold text-lg flex items-center justify-center overflow-hidden flex-shrink-0"></div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 id="login-emp-name" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Employee Name</h3>
+                                    <span id="login-emp-role" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-orange-600 text-white">MIO</span>
+                                </div>
+                                <p id="login-emp-desig" class="text-xs font-semibold text-slate-600 mt-0.5">Designation</p>
+                                <p id="login-emp-hierarchy" class="text-[11px] text-slate-500 truncate mt-0.5">Location</p>
+                            </div>
+                        </div>
+
+                        <div class="w-full md:w-72 space-y-2.5 flex-shrink-0">
+                            <div class="flex items-center justify-between">
+                                <label for="login-pin-input" class="text-xs font-extrabold text-slate-800">4-Digit PIN</label>
+                                <span id="login-phone-hint" class="text-[11px] font-mono font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-lg">Mobile: ****</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="password" id="login-pin-input" inputmode="numeric" maxlength="4" placeholder="Last 4 digits" autocomplete="current-password" class="flex-1 bg-white border-2 border-slate-300 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-base font-extrabold tracking-widest text-slate-900 focus:outline-none">
+                                <button type="submit" id="login-submit-btn" class="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-sm transition cursor-pointer">
+                                    Login
+                                </button>
+                            </div>
+                            <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+                                <input type="checkbox" id="login-remember" checked class="rounded border-slate-300 text-orange-600 focus:ring-orange-500">
+                                <span>Stay signed in on this phone / browser</span>
+                            </label>
+                            <p id="login-error-msg" class="hidden text-xs font-bold text-rose-600"></p>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Admin National Modal -->
+    <div id="admin-modal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminLoginModal();">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xs p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">National Overview Access</span>
+                <button type="button" onclick="closeAdminLoginModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1">Close</button>
+            </div>
+            <form onsubmit="event.preventDefault(); submitAdminLogin();" class="space-y-3">
+                <input type="password" id="admin-password-input" placeholder="Enter National Password..." class="w-full bg-slate-50 border-2 border-slate-200 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none">
+                <p id="admin-error-msg" class="hidden text-xs font-bold text-rose-600"></p>
+                <button type="submit" class="w-full py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs rounded-xl cursor-pointer">Enter National Panel</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- APP SHELL (AUTHENTICATED)                                       -->
+    <!-- =============================================================== -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col">
+        <!-- Sticky App Header -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="./static/img/exium-logo.png" alt="Exium MUPS" class="h-8 sm:h-9 w-auto object-contain flex-shrink-0">
+                    <div class="border-l-2 border-slate-200 pl-2.5 min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Exium Rx Tracker</h1>
+                            <span id="net-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Online</span>
+                        </div>
+                        <p id="header-scope-sub" class="text-[11px] font-semibold text-slate-500 truncate"></p>
+                    </div>
+                </div>
+
+                <!-- Desktop Navigation Tabs -->
+                <nav id="desktop-nav-tabs" class="hidden md:flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl"></nav>
+
+                <!-- User Profile + Install + Logout -->
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <button id="btn-install-app" onclick="triggerInstallApp()" class="hidden px-2.5 py-1.5 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-bold cursor-pointer">
+                        Install App
+                    </button>
+                    <div class="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                        <div id="header-avatar" class="w-7 h-7 rounded-lg bg-slate-900 text-white text-[11px] font-extrabold flex items-center justify-center overflow-hidden"></div>
+                        <div class="leading-tight">
+                            <div id="header-user-name" class="text-xs font-extrabold text-slate-900 max-w-[140px] truncate"></div>
+                            <div id="header-user-role" class="text-[10px] font-bold text-orange-600"></div>
+                        </div>
+                    </div>
+                    <button onclick="logout()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dynamic Workspace -->
+        <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 mobile-workspace-pad">
+
+            <!-- =========================================================== -->
+            <!-- MIO WORKSPACE                                               -->
+            <!-- =========================================================== -->
+            <section id="mio-workspace" class="hidden space-y-4">
+                <!-- MIO Tab 1: Daily Entry -->
+                <div id="mio-tab-entry" class="space-y-3.5">
+                    <!-- Date & Status Header Card -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="setMioDateOffset(0)" id="mio-date-btn-today" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white cursor-pointer">Today</button>
+                            <button type="button" onclick="setMioDateOffset(-1)" id="mio-date-btn-yesterday" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Yesterday</button>
+                            <input type="date" id="mio-date-picker" onchange="loadMioEntrySheet(this.value)" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="mio-draft-badge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">Offline Draft Saved</span>
+                            <span id="mio-sub-status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Not Submitted</span>
+                        </div>
+                    </div>
+
+                    <!-- Approved Lock / RH Note Banner -->
+                    <div id="mio-approved-banner" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-900">
+                        <div class="font-extrabold">Approved by Regional Head</div>
+                        <div id="mio-approved-meta" class="text-emerald-700 mt-0.5"></div>
+                    </div>
+
+                    <!-- Search & Quick Filters -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-3.5 shadow-xs space-y-2.5 sticky top-[58px] z-30">
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <input type="text" id="mio-doc-search" oninput="renderMioDoctors()" placeholder="Search doctor name, specialty, chamber, ID..." class="w-full bg-slate-50 border border-slate-300 focus:border-orange-500 focus:bg-white rounded-xl pl-3.5 pr-8 py-2 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none">
+                                <button type="button" onclick="document.getElementById('mio-doc-search').value=''; renderMioDoctors();" class="absolute right-2.5 top-2 text-xs font-bold text-slate-400 hover:text-slate-700">Clear</button>
+                            </div>
+                            <button type="button" id="mio-copy-prev-btn" onclick="copyPreviousDayToDraft()" class="px-3 py-2 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer">
+                                Copy Prev
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 custom-scrollbar">
+                            <button type="button" onclick="setMioFilter('mapped')" id="mio-flt-mapped" class="mio-flt-pill px-3 py-1 rounded-full text-[11px] font-extrabold bg-orange-600 text-white whitespace-nowrap cursor-pointer">Exium Doctors (EMP/EXM)</button>
+                            <button type="button" onclick="setMioFilter('frequent')" id="mio-flt-frequent" class="mio-flt-pill px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 whitespace-nowrap cursor-pointer">Frequent (7d)</button>
+                            <button type="button" onclick="setMioFilter('entered')" id="mio-flt-entered" class="mio-flt-pill px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 whitespace-nowrap cursor-pointer">Entered Today</button>
+                            <button type="button" onclick="setMioFilter('all')" id="mio-flt-all" class="mio-flt-pill px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 whitespace-nowrap cursor-pointer">All Doctors (+Non-Exium)</button>
+                        </div>
+                    </div>
+
+                    <!-- Doctor Cards Grid -->
+                    <div id="mio-doctors-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3"></div>
+
+                    <!-- Sticky Submit Footer Bar -->
+                    <div id="mio-sticky-submit-bar" class="fixed md:sticky bottom-[58px] md:bottom-4 left-0 right-0 z-30 px-3 md:px-0">
+                        <div class="max-w-7xl mx-auto bg-slate-900 text-white rounded-2xl px-4 py-3 shadow-2xl border border-slate-700 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Exium Rx Summary</div>
+                                <div class="text-sm sm:text-base font-extrabold">
+                                    <span id="mio-live-total-rx" class="text-orange-400">0</span> Rx
+                                    <span class="text-slate-500 mx-1">&bull;</span>
+                                    <span id="mio-live-doc-count">0</span> Doctors
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="mio-clear-btn" onclick="clearMioTodayCounts()" class="px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold cursor-pointer">Reset</button>
+                                <button type="button" id="mio-submit-btn" onclick="submitMioEntries()" class="px-5 py-2.5 bg-orange-600 hover:bg-orange-500 active:scale-98 text-white rounded-xl text-xs sm:text-sm font-extrabold shadow-lg shadow-orange-600/30 transition cursor-pointer">
+                                    Submit Today's Rx
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MIO Tab 2: My History -->
+                <div id="mio-tab-history" class="hidden space-y-4">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                        <h2 class="text-base font-extrabold text-slate-900">My Exium Rx History</h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" id="mio-hist-start" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                            <span class="text-xs font-bold text-slate-400">to</span>
+                            <input type="date" id="mio-hist-end" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                            <button type="button" onclick="loadMioHistory()" class="px-3.5 py-1.5 bg-slate-900 text-white rounded-xl text-xs font-bold cursor-pointer">Load</button>
+                        </div>
+                    </div>
+
+                    <div id="mio-hist-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                            <h3 class="text-sm font-extrabold text-slate-900">Daily Submission Log</h3>
+                            <div id="mio-hist-days" class="space-y-2 max-h-[460px] overflow-y-auto custom-scrollbar"></div>
+                        </div>
+                        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                            <h3 class="text-sm font-extrabold text-slate-900">Doctor-Wise Exium Rx</h3>
+                            <div id="mio-hist-doctors" class="space-y-2 max-h-[460px] overflow-y-auto custom-scrollbar"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =========================================================== -->
+            <!-- REGIONAL HEAD APPROVAL WORKSPACE                            -->
+            <!-- =========================================================== -->
+            <section id="rh-workspace" class="hidden space-y-4">
+                <div id="rh-tab-approvals" class="space-y-4">
+                    <!-- Date + Batch Approve Header -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="setRhDateOffset(0)" id="rh-date-btn-today" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white cursor-pointer">Today</button>
+                            <button type="button" onclick="setRhDateOffset(-1)" id="rh-date-btn-yesterday" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Yesterday</button>
+                            <input type="date" id="rh-date-picker" onchange="loadRhQueue(this.value)" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="rh-approve-all-btn" onclick="approveAllPendingInRegion()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white rounded-xl text-xs font-extrabold shadow-sm cursor-pointer">
+                                Approve All Pending
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Other Pending Dates Alert -->
+                    <div id="rh-other-pending-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                        <span class="font-bold">Pending MIO submissions from earlier dates:</span>
+                        <div id="rh-other-pending-chips" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- RH KPIs -->
+                    <div id="rh-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+                    <!-- Filter & Search MIOs -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-1.5 overflow-x-auto">
+                            <button type="button" onclick="setRhFilter('all')" id="rh-flt-all" class="rh-flt-pill px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white cursor-pointer">All MIOs</button>
+                            <button type="button" onclick="setRhFilter('submitted')" id="rh-flt-submitted" class="rh-flt-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer">Pending</button>
+                            <button type="button" onclick="setRhFilter('approved')" id="rh-flt-approved" class="rh-flt-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer">Approved</button>
+                            <button type="button" onclick="setRhFilter('not_submitted')" id="rh-flt-not_submitted" class="rh-flt-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer">Not Submitted</button>
+                        </div>
+                        <input type="text" id="rh-mio-search" oninput="renderRhQueue()" placeholder="Search MIO or Territory..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-orange-500 sm:w-64">
+                    </div>
+
+                    <!-- MIO Approval Cards -->
+                    <div id="rh-queue-list" class="space-y-3"></div>
+                </div>
+            </section>
+
+            <!-- =========================================================== -->
+            <!-- SHARED REPORTS WORKSPACE (RH Reports Tab + ZH + DH + ADMIN) -->
+            <!-- =========================================================== -->
+            <section id="reports-workspace" class="hidden space-y-4">
+                <!-- Controls Header -->
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="setReportPeriod('today')" id="rep-prd-today" class="rep-prd-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer">Today</button>
+                            <button type="button" onclick="setReportPeriod('7d')" id="rep-prd-7d" class="rep-prd-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer">Last 7 Days</button>
+                            <button type="button" onclick="setReportPeriod('mtd')" id="rep-prd-mtd" class="rep-prd-pill px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white cursor-pointer">This Month</button>
+                            <button type="button" onclick="setReportPeriod('prev_month')" id="rep-prd-prev_month" class="rep-prd-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer">Last Month</button>
+                            <div class="flex items-center gap-1.5 ml-1">
+                                <input type="date" id="rep-start-date" class="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold">
+                                <span class="text-xs text-slate-400">to</span>
+                                <input type="date" id="rep-end-date" class="bg-slate-50 border border-slate-300 rounded-xl px-2 py-1 text-xs font-bold">
+                                <button type="button" onclick="loadReports()" class="px-3 py-1.5 bg-orange-600 text-white rounded-xl text-xs font-extrabold cursor-pointer">Apply</button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="rep-status-filter" onchange="loadReports()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800">
+                                <option value="all">All Reported (Approved + Pending)</option>
+                                <option value="approved">Approved Only</option>
+                            </select>
+                            <button type="button" onclick="exportReportExcel()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold cursor-pointer">
+                                Export Excel
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Strictly Scoped Hierarchy Drilldown Filters -->
+                    <div id="rep-scope-filters" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+                        <div id="rep-flt-div-wrap" class="hidden">
+                            <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Division</label>
+                            <select id="rep-sel-div" onchange="onRepFilterChange('div')" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                        </div>
+                        <div id="rep-flt-zone-wrap" class="hidden">
+                            <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Zone</label>
+                            <select id="rep-sel-zone" onchange="onRepFilterChange('zone')" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                        </div>
+                        <div id="rep-flt-reg-wrap" class="hidden">
+                            <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Region</label>
+                            <select id="rep-sel-reg" onchange="onRepFilterChange('reg')" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                        </div>
+                        <div id="rep-flt-terr-wrap" class="hidden">
+                            <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Territory (MIO)</label>
+                            <select id="rep-sel-terr" onchange="onRepFilterChange('terr')" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Read-Only Badge for ZH/DH -->
+                <div id="rep-readonly-note" class="hidden bg-blue-50 border border-blue-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-blue-900">
+                    Read-Only Performance Report — Approval &amp; editing are handled at Regional Head level.
+                </div>
+
+                <!-- Cloud Sync Setup Card (Static GitHub Pages Mode - Admin Only) -->
+                <div id="cloud-setup-card" class="hidden bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-extrabold">Cloud Database Sync (Google Sheets Web App URL)</h3>
+                            <p class="text-[11px] text-slate-300 mt-0.5">Paste your deployed <code class="text-orange-300">Google_Apps_Script_Backend.js</code> Web App URL so all 1,869 MIOs, Regional Heads, Zonal Heads &amp; Divisional Heads share one permanent cloud database.</p>
+                        </div>
+                        <span id="cloud-setup-status-badge" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30 self-start">Local Browser Only</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="cloud-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 bg-slate-800 border border-slate-700 focus:border-orange-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-400 focus:outline-none">
+                        <button type="button" onclick="saveAndTestCloudUrl()" class="px-4 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-extrabold cursor-pointer">Save &amp; Test</button>
+                        <button type="button" onclick="syncLocalDataToCloud()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold cursor-pointer">Push Local Data</button>
+                    </div>
+                    <div id="cloud-setup-msg" class="hidden text-xs font-bold rounded-xl px-3 py-2"></div>
+                </div>
+
+                <!-- KPIs -->
+                <div id="rep-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+                <!-- Report Sub-Tabs -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                    <button type="button" onclick="setReportSubTab('summary')" id="rep-subtab-summary" class="rep-subtab-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white whitespace-nowrap cursor-pointer">Summary &amp; Trend</button>
+                    <button type="button" onclick="setReportSubTab('hierarchy')" id="rep-subtab-hierarchy" class="rep-subtab-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 whitespace-nowrap cursor-pointer">Regional Heads &amp; MIOs</button>
+                    <button type="button" onclick="setReportSubTab('doctors')" id="rep-subtab-doctors" class="rep-subtab-btn px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 whitespace-nowrap cursor-pointer">Doctor-Wise Exium Rx</button>
+                </div>
+
+                <!-- Sub-Tab 1: Summary & Trend -->
+                <div id="rep-panel-summary" class="space-y-4">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                        <!-- Exium Doctor Tier Breakdown -->
+                        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                            <h3 class="text-sm font-extrabold text-slate-900">Exium Rx by Doctor Category Tier</h3>
+                            <div id="rep-tier-strip" class="h-4 w-full rounded-full overflow-hidden bg-slate-100 flex"></div>
+                            <div id="rep-tier-cards" class="grid grid-cols-2 gap-2.5"></div>
+                        </div>
+
+                        <!-- Daily Trend Chart -->
+                        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                            <h3 class="text-sm font-extrabold text-slate-900">Daily Exium Rx Trend</h3>
+                            <div class="h-56 w-full relative">
+                                <canvas id="rep-trend-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Direct Subordinates Table -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 id="rep-sub-table-title" class="text-sm font-extrabold text-slate-900">Breakdown</h3>
+                            <span class="text-[11px] font-semibold text-slate-400">Click any row to drill down</span>
+                        </div>
+                        <div id="rep-subordinate-table" class="overflow-x-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Sub-Tab 2: Regional Heads & MIOs -->
+                <div id="rep-panel-hierarchy" class="hidden space-y-4">
+                    <div id="rep-rh-section" class="hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <h3 class="text-sm font-extrabold text-slate-900">Regional Head Report</h3>
+                            <input type="text" id="rep-rh-search" oninput="renderReportTables()" placeholder="Search Region or RH name..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold sm:w-64">
+                        </div>
+                        <div id="rep-rh-table" class="overflow-x-auto"></div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <h3 class="text-sm font-extrabold text-slate-900">Sr. / MIO Performance Report</h3>
+                            <input type="text" id="rep-mio-search" oninput="renderReportTables()" placeholder="Search MIO or Territory..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold sm:w-64">
+                        </div>
+                        <div id="rep-mio-table" class="overflow-x-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Sub-Tab 3: Doctor-Wise Report -->
+                <div id="rep-panel-doctors" class="hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <h3 class="text-sm font-extrabold text-slate-900">Doctor-Wise Exium Rx (EMP &amp; EXM Categories)</h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="rep-doc-tier" onchange="loadReportDoctors()" class="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                                <option value="">All Exium Tiers</option>
+                                <option value="Core">Core (A1/B1/C1)</option>
+                                <option value="Support">Support (A2/B2/C2)</option>
+                                <option value="Prospect">Prospect (A3/B3/C3)</option>
+                                <option value="Non-Exium">Non-Exium</option>
+                            </select>
+                            <input type="text" id="rep-doc-search" oninput="onReportDocSearchDebounced()" placeholder="Search doctor, specialty, territory..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold sm:w-64">
+                        </div>
+                    </div>
+                    <div id="rep-doctors-table" class="overflow-x-auto"></div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Mobile Bottom App Navigation Bar -->
+        <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 flex items-center justify-around safe-bottom-pad shadow-lg"></nav>
+    </div>
+
+    <!-- Territory Doctor Drilldown Modal (Used by Reports) -->
+    <div id="terr-detail-modal" class="hidden fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4" onclick="if(event.target===this) closeTerrDetailModal();">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 id="td-modal-title" class="text-base font-extrabold text-slate-900">Territory Details</h3>
+                    <p id="td-modal-sub" class="text-xs font-semibold text-slate-500 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeTerrDetailModal()" class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold cursor-pointer">Close</button>
+            </div>
+            <div id="td-modal-body" class="p-4 sm:p-5 overflow-y-auto custom-scrollbar space-y-4"></div>
+        </div>
+    </div>
+
+    <!-- Install Guide Modal (for iOS / Manual PWA install) -->
+    <div id="install-guide-modal" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) document.getElementById('install-guide-modal').classList.add('hidden');">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-3">
+            <h3 class="text-base font-extrabold text-slate-900">Install Exium Rx on Your Phone</h3>
+            <div class="text-xs text-slate-600 space-y-2 leading-relaxed">
+                <p><strong>Android (Chrome):</strong> Tap the browser menu (3 dots) and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
+                <p><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share</strong> button at the bottom and choose <strong>Add to Home Screen</strong>.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('install-guide-modal').classList.add('hidden')" class="w-full py-2.5 bg-slate-900 text-white rounded-xl text-xs font-extrabold cursor-pointer">Got it</button>
+        </div>
+    </div>
+
+    <script src="./static/js/cloud_adapter.js"></script>
+    <script src="./static/js/app.js"></script>
+</body>
+</html>
