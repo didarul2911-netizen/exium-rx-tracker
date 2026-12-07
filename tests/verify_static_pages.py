@@ -65,6 +65,17 @@ def main():
             page.wait_for_timeout(400)
             assert "Pending Approval" in page.inner_text("#mio-sub-status-badge")
 
+            # 1b. Zero-Rx offline draft restore + consistent stepper class check
+            page.locator("#mio-doctors-list button:has-text('-')").first.click()
+            page.locator("#mio-doctors-list button:has-text('-')").first.click()
+            assert page.inner_text("#mio-live-total-rx") == "0"
+            assert "w-11" in page.locator("#mio-doctors-list input[type='number']").first.get_attribute("class")
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector("#mio-workspace:not(.hidden)")
+            page.wait_for_selector("#mio-doctors-list > div")
+            assert page.inner_text("#mio-live-total-rx") == "0", "Zero-Rx draft did not restore!"
+            assert not page.locator("#mio-draft-badge").is_hidden()
+
             # 2. RH Review, Edit & Approve All (same local store in static mode)
             page.click("button:has-text('Logout')")
             page.wait_for_selector("#login-view:not(.hidden)")
@@ -96,6 +107,28 @@ def main():
             assert page.locator("button:has-text('Approve'):visible").count() == 0
             kpis_txt = page.inner_text("#rep-kpis")
             assert "5" in kpis_txt, f"Expected 5 in KPIs, got: {kpis_txt}"
+
+            # 3b. Reversed custom date Apply resets period pill highlight & keeps total
+            page.fill("#rep-end-date", "2020-01-01")
+            page.locator("#reports-workspace button:has-text('Apply')").click()
+            page.wait_for_timeout(300)
+            assert page.locator(".rep-prd-pill.bg-slate-900").count() == 0, "Apply did not clear active period pill"
+            assert "5" in page.inner_text("#rep-kpis")
+
+            # 3c. Static adapter normalization check for ISO UTC timestamps & limit param
+            norm_ok = page.evaluate("""async () => {
+              const subsKey = 'exium_rx_local_subs_v1';
+              const subs = JSON.parse(localStorage.getItem(subsKey) || '{}');
+              const k = Object.keys(subs)[0];
+              const orig = subs[k];
+              const d = orig.rx_date;
+              const dt = new Date(d + 'T00:00:00+06:00').toISOString();
+              subs[k] = Object.assign({}, orig, { rx_date: dt, region_sap: '' });
+              localStorage.setItem(subsKey, JSON.stringify(subs));
+              const res = await window.STATIC_ADAPTER.handle('./api/reports/doctors?limit=50000&start_date=2020-01-01&end_date=' + d, {}, state.user);
+              return res.doctors.length > 0 && res.doctors[0].region_name.length > 0 && res.doctors[0].zone_name.length > 0;
+            }""")
+            assert norm_ok, "Static adapter ISO date normalization or region/zone enrichment failed"
 
             # 4. National Overview Cloud Sync Card Check
             page.click("button:has-text('Logout')")

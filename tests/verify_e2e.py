@@ -167,15 +167,28 @@ def run_api_tests(app_mod, info: dict):
         "rx_date": today, "entries": [{"doctor_id": d1["id"], "rx_count": 9}]
     }, headers=hdr(mio_tok)).status_code == 409
 
-    # RH batch-approves remaining peer MIO
+    # RH batch-approves remaining peer MIO, then verifies edit-revert resets doc edited_by_rh flag
     batch_res = client.post("/api/rh/approve-all-pending", json={"rx_date": today}, headers=hdr(rh_tok))
     assert batch_res.status_code == 200 and batch_res.get_json()["approved_count"] == 1
+    assert client.post("/api/rh/approve-mio", json={
+        "sap_area_code": peer["terr_sap"], "rx_date": today,
+        "edits": [{"doctor_id": peer_docs[0]["id"], "rx_count": 6}],
+    }, headers=hdr(rh_tok)).status_code == 200
+    assert client.post("/api/rh/approve-mio", json={
+        "sap_area_code": peer["terr_sap"], "rx_date": today,
+        "edits": [{"doctor_id": peer_docs[0]["id"], "rx_count": 4}],
+    }, headers=hdr(rh_tok)).status_code == 200
+    q_after = client.get(f"/api/rh/queue?date={today}", headers=hdr(rh_tok)).get_json()
+    peer_row = next(x for x in q_after["queue"] if x["territory_sap"] == peer["terr_sap"])
+    assert peer_row["entries"][0]["edited_by_rh"] == 0
 
-    # ZH report check (strictly scoped to own zone even if other zone passed)
+    # ZH report check (strictly scoped to own zone even if other zone passed, and reversed dates normalized)
     zh_rep = client.get(f"/api/reports/overview?start_date={today}&end_date={today}&zone_sap={info['other_zone']}", headers=hdr(zh_tok)).get_json()
     assert zh_rep["applied_scope"]["zone_sap"] == p["zone_sap"]
     assert zh_rep["kpis"]["approved_rx"] == 15
     assert zh_rep["kpis"]["total_rx"] == 15
+    zh_rev = client.get(f"/api/reports/overview?start_date={today}&end_date=2020-01-01", headers=hdr(zh_tok)).get_json()
+    assert zh_rev["start_date"] == "2020-01-01" and zh_rev["end_date"] == today and zh_rev["kpis"]["approved_rx"] == 15
 
     # DH & Admin report check + Excel export
     dh_rep = client.get(f"/api/reports/overview?start_date={today}&end_date={today}", headers=hdr(dh_tok)).get_json()

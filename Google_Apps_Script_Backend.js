@@ -61,6 +61,7 @@ function getOrCreateMonthSheet(ss, rxDate) {
       .setFontWeight("bold")
       .setHorizontalAlignment("center");
     sheet.setFrozenRows(1);
+    sheet.getRange("A:F").setNumberFormat("@");
     sheet.setColumnWidth(1, 160);
     sheet.setColumnWidth(7, 160);
     sheet.setColumnWidth(8, 170);
@@ -94,15 +95,32 @@ function parseEntries(raw) {
   try { return raw ? JSON.parse(raw) : []; } catch (_) { return []; }
 }
 
-function rowToSubmission(r) {
+function formatCellDate(val, tz) {
+  if (val === null || val === undefined || val === "") return "";
+  var zone = tz || Session.getScriptTimeZone() || "Asia/Dhaka";
+  if (Object.prototype.toString.call(val) === "[object Date]" && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, zone, "yyyy-MM-dd");
+  }
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  var parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) {
+    return Utilities.formatDate(parsed, zone, "yyyy-MM-dd");
+  }
+  return s;
+}
+
+function rowToSubmission(r, tz) {
   var meta = parseMeta(r[12]);
+  var rxDate = formatCellDate(r[1], tz);
+  var sapCode = String(r[5] || "").trim();
   return {
-    key: String(r[0] || ""),
-    rx_date: String(r[1] || ""),
-    division_sap: String(r[2] || ""),
-    zone_sap: String(r[3] || ""),
-    region_sap: String(r[4] || ""),
-    sap_area_code: String(r[5] || ""),
+    key: String(r[0] || "").trim() || (rxDate + "|" + sapCode),
+    rx_date: rxDate,
+    division_sap: String(r[2] || "").trim(),
+    zone_sap: String(r[3] || "").trim(),
+    region_sap: String(r[4] || "").trim(),
+    sap_area_code: sapCode,
     territory_name: String(r[6] || ""),
     mio_name: String(r[7] || ""),
     status: String(r[8] || "submitted"),
@@ -153,18 +171,21 @@ function doGet(e) {
 
         var lr = sh.getLastRow();
         if (lr < 2) continue;
+        var tz = ss.getSpreadsheetTimeZone();
+        var sMin = (!startDate || !endDate || startDate <= endDate) ? startDate : endDate;
+        var sMax = (!startDate || !endDate || startDate <= endDate) ? endDate : startDate;
         var vals = sh.getRange(2, 1, lr - 1, HEADERS.length).getValues();
         for (var i = 0; i < vals.length; i++) {
           var row = vals[i];
-          var dStr = String(row[1] || "");
+          var dStr = formatCellDate(row[1], tz);
           if (!dStr) continue;
-          if (startDate && dStr < startDate) continue;
-          if (endDate && dStr > endDate) continue;
-          if (divSap && String(row[2]) !== divSap) continue;
-          if (zoneSap && String(row[3]) !== zoneSap) continue;
-          if (regSap && String(row[4]) !== regSap) continue;
-          if (terrSap && String(row[5]) !== terrSap) continue;
-          out.push(rowToSubmission(row));
+          if (sMin && dStr < sMin) continue;
+          if (sMax && dStr > sMax) continue;
+          if (divSap && String(row[2]).trim() !== divSap) continue;
+          if (zoneSap && String(row[3]).trim() !== zoneSap) continue;
+          if (regSap && String(row[4]).trim() !== regSap) continue;
+          if (terrSap && String(row[5]).trim() !== terrSap) continue;
+          out.push(rowToSubmission(row, tz));
         }
       }
       return jsonOut({ status: "success", submissions: out }, cb);
@@ -181,14 +202,15 @@ function doGet(e) {
         var sh = sheets[si];
         var lr = sh.getLastRow();
         if (lr < 2) continue;
+        var tz = ss.getSpreadsheetTimeZone();
         var vals = sh.getRange(2, 1, lr - 1, HEADERS.length).getValues();
         for (var i = 0; i < vals.length; i++) {
           var row = vals[i];
-          if (String(row[4]) !== rSap) continue;
-          var dStr = String(row[1] || "");
-          var st = String(row[8] || "");
+          if (String(row[4]).trim() !== rSap) continue;
+          var dStr = formatCellDate(row[1], tz);
+          var st = String(row[8] || "").trim();
           if (dStr === targetDate) {
-            subs.push(rowToSubmission(row));
+            subs.push(rowToSubmission(row, tz));
           } else if (st === "submitted") {
             if (!pendingByDate[dStr]) pendingByDate[dStr] = { rx_date: dStr, pending_count: 0, pending_rx: 0 };
             pendingByDate[dStr].pending_count += 1;
@@ -296,11 +318,9 @@ function doPost(e) {
         JSON.stringify(cleanEntries)
       ];
 
-      if (rowIdx !== -1) {
-        sheet.getRange(rowIdx, 1, 1, HEADERS.length).setValues([rowVals]);
-      } else {
-        sheet.appendRow(rowVals);
-      }
+      var targetRow = rowIdx !== -1 ? rowIdx : Math.max(sheet.getLastRow() + 1, 2);
+      sheet.getRange(targetRow, 1, 1, 6).setNumberFormat("@");
+      sheet.getRange(targetRow, 1, 1, HEADERS.length).setValues([rowVals]);
       SpreadsheetApp.flush();
       return jsonOut({ status: "success", submission: rowToSubmission(rowVals) });
     }
@@ -375,11 +395,9 @@ function doPost(e) {
         JSON.stringify(finalEntries)
       ];
 
-      if (rowIdx !== -1) {
-        sheet.getRange(rowIdx, 1, 1, HEADERS.length).setValues([rowVals]);
-      } else {
-        sheet.appendRow(rowVals);
-      }
+      var targetRow = rowIdx !== -1 ? rowIdx : Math.max(sheet.getLastRow() + 1, 2);
+      sheet.getRange(targetRow, 1, 1, 6).setNumberFormat("@");
+      sheet.getRange(targetRow, 1, 1, HEADERS.length).setValues([rowVals]);
       SpreadsheetApp.flush();
       return jsonOut({ status: "success", submission: rowToSubmission(rowVals) });
     }
@@ -391,9 +409,12 @@ function doPost(e) {
       var lr = sheet.getLastRow();
       var approvedCount = 0;
       if (lr >= 2) {
+        var tz = ss.getSpreadsheetTimeZone();
+        var approveAllDates = Boolean(data.all_dates);
         var vals = sheet.getRange(2, 1, lr - 1, HEADERS.length).getValues();
         for (var i = 0; i < vals.length; i++) {
-          if (String(vals[i][4]) === regSap && String(vals[i][1]) === rxDate && String(vals[i][8]) === "submitted") {
+          var rowDate = formatCellDate(vals[i][1], tz);
+          if (String(vals[i][4]).trim() === regSap && (approveAllDates || rowDate === rxDate) && String(vals[i][8]).trim() === "submitted") {
             vals[i][8] = "approved";
             var meta = parseMeta(vals[i][12]);
             meta.approved_by_sap = String(data.approved_by_sap || "");

@@ -42,6 +42,40 @@
     return `${todayLocal()} ${t}`;
   }
 
+  function normalizeDateStr(val) {
+    if (val === null || val === undefined || val === "") return "";
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?::\d{2})?)?$/.test(s)) return s.slice(0, 10);
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      try {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Dhaka",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(d);
+      } catch (_) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+    }
+    return s;
+  }
+
+  function normalizeSubmission(s) {
+    if (!s || typeof s !== "object") return s;
+    const rxDate = normalizeDateStr(s.rx_date);
+    const sapArea = String(s.sap_area_code || "").trim();
+    return Object.assign({}, s, {
+      rx_date: rxDate,
+      division_sap: String(s.division_sap || "").trim(),
+      zone_sap: String(s.zone_sap || "").trim(),
+      region_sap: String(s.region_sap || "").trim(),
+      sap_area_code: sapArea,
+      key: String(s.key || "").trim() || `${rxDate}|${sapArea}`,
+    });
+  }
+
   // Compact pure-JS SHA-256 fallback (works even over plain HTTP)
   function sha256HexSync(ascii) {
     function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
@@ -146,10 +180,22 @@
   }
 
   async function fetchSubmissionsScoped(filters) {
+    let sMin = filters.start_date || "";
+    let sMax = filters.end_date || "";
+    if (sMin && sMax && sMin > sMax) {
+      [sMin, sMax] = [sMax, sMin];
+    }
     const cloudUrl = getCloudUrl();
     if (cloudUrl) {
-      const data = await gasGet(Object.assign({ action: "list_submissions" }, filters));
-      const subs = data.submissions || [];
+      const reqFilters = Object.assign({ action: "list_submissions" }, filters);
+      if (sMin) reqFilters.start_date = sMin;
+      if (sMax) reqFilters.end_date = sMax;
+      const data = await gasGet(reqFilters);
+      const subs = (data.submissions || []).map(normalizeSubmission).filter((s) => {
+        if (sMin && s.rx_date < sMin) return false;
+        if (sMax && s.rx_date > sMax) return false;
+        return true;
+      });
       // Mirror into local cache for fast offline inspect
       const localMap = getLocalSubs();
       subs.forEach((s) => {
@@ -161,9 +207,9 @@
 
     // Local browser storage fallback when Cloud URL is not yet linked
     const localMap = getLocalSubs();
-    return Object.values(localMap).filter((s) => {
-      if (filters.start_date && s.rx_date < filters.start_date) return false;
-      if (filters.end_date && s.rx_date > filters.end_date) return false;
+    return Object.values(localMap).map(normalizeSubmission).filter((s) => {
+      if (sMin && s.rx_date < sMin) return false;
+      if (sMax && s.rx_date > sMax) return false;
       if (filters.division_sap && s.division_sap !== filters.division_sap) return false;
       if (filters.zone_sap && s.zone_sap !== filters.zone_sap) return false;
       if (filters.region_sap && s.region_sap !== filters.region_sap) return false;
@@ -345,8 +391,18 @@
 
     if (path === "/api/auth/logout") return { status: "ok" };
     if (path === "/api/auth/me") {
-      if (!currentUser) throw makeStaticError("Authentication required", 401);
-      return { user: currentUser, today: todayLocal() };
+      let u = currentUser;
+      if (!u) {
+        try {
+          const raw = localStorage.getItem("exium_rx_user") || sessionStorage.getItem("exium_rx_user");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.role) u = parsed;
+          }
+        } catch (_) {}
+      }
+      if (!u) throw makeStaticError("Authentication required", 401);
+      return { user: u, today: todayLocal() };
     }
 
     if (!currentUser) throw makeStaticError("Authentication required", 401);
@@ -472,8 +528,9 @@
     // MIO History
     if (path === "/api/mio/history") {
       if (currentUser.role !== "MIO") throw makeStaticError("Access denied", 403);
-      const sDate = params.get("start_date") || todayLocal().slice(0, 8) + "01";
-      const eDate = params.get("end_date") || todayLocal();
+      let sDate = params.get("start_date") || todayLocal().slice(0, 8) + "01";
+      let eDate = params.get("end_date") || todayLocal();
+      if (sDate > eDate) [sDate, eDate] = [eDate, sDate];
       const subs = (await fetchSubmissionsScoped({
         territory_sap: currentUser.territory_sap, start_date: sDate, end_date: eDate,
       })).sort((a, b) => (a.rx_date < b.rx_date ? 1 : -1));
@@ -481,6 +538,7 @@
       const docAgg = {};
       subs.forEach((s) => {
         (s.entries || []).forEach((e) => {
+          if (!(e.rx_count > 0)) return;
           const k = String(e.doctor_id);
           if (!docAgg[k]) {
             docAgg[k] = {
@@ -523,8 +581,10 @@
       let otherPending = [];
       if (getCloudUrl()) {
         const res = await gasGet({ action: "rh_queue", region_sap: currentUser.region_sap, rx_date: rxDate });
-        subs = res.submissions || [];
-        otherPending = res.other_pending_dates || [];
+        subs = (res.submissions || []).map(normalizeSubmission);
+        otherPending = (res.other_pending_dates || [])
+          .map((p) => Object.assign({}, p, { rx_date: normalizeDateStr(p.rx_date) }))
+          .filter((p) => p.rx_date && p.rx_date !== rxDate);
         const localMap = getLocalSubs();
         subs.forEach((s) => {
           localMap[`${s.rx_date}|${s.sap_area_code}`] = s;
@@ -697,8 +757,9 @@
     // Shared Read-Only Reports (RH, ZH, DH, ADMIN)
     if (path.startsWith("/api/reports/")) {
       if (!["RH", "ZH", "DH", "ADMIN"].includes(currentUser.role)) throw makeStaticError("Access denied", 403);
-      const sDate = params.get("start_date") || todayLocal().slice(0, 8) + "01";
-      const eDate = params.get("end_date") || todayLocal();
+      let sDate = params.get("start_date") || todayLocal().slice(0, 8) + "01";
+      let eDate = params.get("end_date") || todayLocal();
+      if (sDate > eDate) [sDate, eDate] = [eDate, sDate];
       const statusFilter = (params.get("status_filter") || "all").toLowerCase();
       const applied = buildScopeFilter(currentUser, params);
 
@@ -825,13 +886,19 @@
       if (path === "/api/reports/doctors") {
         const tierFilter = (params.get("tier") || "").trim();
         const q = (params.get("search") || "").trim().toLowerCase();
+        const limitParam = parseInt(params.get("limit") || "200", 10);
+        const maxRows = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 50000) : 200;
+        const divMap = Object.fromEntries(h.divisions.map((x) => [x.sap_code, x]));
+        const zoneMap = Object.fromEntries(h.zones.map((x) => [x.sap_code, x]));
         const regMap = Object.fromEntries(h.regions.map((x) => [x.sap_code, x]));
         const terrMap = Object.fromEntries(h.territories.map((x) => [x.sap_code, x]));
         const docAgg = {};
 
         subs.forEach((s) => {
           const t = terrMap[s.sap_area_code] || {};
-          const r = regMap[s.region_sap] || {};
+          const r = regMap[s.region_sap || t.region_sap] || {};
+          const z = zoneMap[s.zone_sap || t.zone_sap] || {};
+          const dv = divMap[s.division_sap || t.division_sap] || {};
           (s.entries || []).forEach((e) => {
             if (!(e.rx_count > 0)) return;
             if (tierFilter && e.exium_tier !== tierFilter) return;
@@ -845,7 +912,9 @@
                 degrees: e.degrees, specialty: e.specialty, chamber: e.chamber,
                 emp_cat: e.emp_cat, exm_cat: e.exm_cat, exium_tier: e.exium_tier,
                 territory_name: t.name || s.territory_name, mio_name: t.mio_name || s.mio_name,
-                region_name: r.name || "", total_rx: 0, approved_rx: 0, pending_rx: 0, days: new Set(),
+                region_name: r.name || "", rh_name: r.head_name || "",
+                zone_name: z.name || "", division_name: dv.name || "",
+                total_rx: 0, approved_rx: 0, pending_rx: 0, days: new Set(),
               };
             }
             docAgg[k].total_rx += e.rx_count;
@@ -858,7 +927,7 @@
         const doctors = Object.values(docAgg)
           .map((d) => Object.assign({}, d, { prescribing_days: d.days.size, days: undefined }))
           .sort((a, b) => b.total_rx - a.total_rx || a.doctor_name.localeCompare(b.doctor_name))
-          .slice(0, 200);
+          .slice(0, maxRows);
         return { doctors, start_date: sDate, end_date: eDate };
       }
 
@@ -874,6 +943,7 @@
         const docAgg = {};
         tSubs.forEach((s) => {
           (s.entries || []).forEach((e) => {
+            if (!(e.rx_count > 0)) return;
             const k = String(e.doctor_id);
             if (!docAgg[k]) {
               docAgg[k] = {
@@ -936,13 +1006,15 @@
 
   async function exportStaticExcel(currentUser, params) {
     if (typeof XLSX === "undefined") throw new Error("Excel library still loading.");
+    const docParams = new URLSearchParams(params.toString());
+    docParams.set("limit", "50000");
     const repData = await handleStaticRequest(`./api/reports/overview?${params.toString()}`, {}, currentUser);
-    const docData = await handleStaticRequest(`./api/reports/doctors?${params.toString()}`, {}, currentUser);
+    const docData = await handleStaticRequest(`./api/reports/doctors?${docParams.toString()}`, {}, currentUser);
     const wb = XLSX.utils.book_new();
 
     const ws1Rows = (repData.mio_rows || []).map((r) => ({
-      Region: r.parent_name,
-      Zone: r.zone_name,
+      Region: r.parent_name || "",
+      Zone: r.zone_name || "",
       "Territory SAP": r.sap_code,
       Territory: r.name,
       "MIO Name": r.head_name,
@@ -952,7 +1024,10 @@
       "Total Exium Rx": r.total_rx,
     }));
     const ws2Rows = (docData.doctors || []).map((d) => ({
-      Region: d.region_name,
+      Division: d.division_name || "",
+      Zone: d.zone_name || "",
+      Region: d.region_name || "",
+      "RH Name": d.rh_name || "",
       Territory: d.territory_name,
       "MIO Name": d.mio_name,
       "Dr Master ID": d.dr_master_id,

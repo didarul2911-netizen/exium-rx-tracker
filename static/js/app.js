@@ -206,6 +206,9 @@ async function bootstrap() {
 
   if (savedToken && savedUser) {
     state.token = savedToken;
+    if (window.EXIUM_STATIC_MODE) {
+      try { state.user = JSON.parse(savedUser); } catch (_) {}
+    }
     try {
       const me = await apiFetch("./api/auth/me");
       state.user = me.user;
@@ -779,7 +782,13 @@ async function loadMioEntrySheet(rxDate) {
       ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white cursor-pointer"
       : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
 
-  const data = await apiFetch(`./api/mio/entry-sheet?date=${encodeURIComponent(rxDate)}`);
+  let data;
+  try {
+    data = await apiFetch(`./api/mio/entry-sheet?date=${encodeURIComponent(rxDate)}`);
+  } catch (err) {
+    showToast(err.message || "Failed to load doctor sheet", "error");
+    return;
+  }
   state.mioSheet = data;
   state.mioCounts = {};
 
@@ -799,7 +808,7 @@ async function loadMioEntrySheet(rxDate) {
     if (rawDraft) {
       try {
         const draft = JSON.parse(rawDraft);
-        if (draft && draft.counts && Object.keys(draft.counts).length > 0) {
+        if (draft && draft.counts && typeof draft.counts === "object") {
           state.mioCounts = Object.assign({}, draft.counts);
           draftBadge.classList.remove("hidden");
         }
@@ -949,13 +958,13 @@ function applyMioCountChange(docId, next, updateInputVal) {
   const inp = document.getElementById(`mio-inp-${docId}`);
   if (inp && updateInputVal) inp.value = next;
   if (inp) {
-    inp.className = `w-12 sm:w-14 h-10 text-center rounded-xl border-2 ${
+    inp.className = `w-11 sm:w-14 h-9 sm:h-10 text-center rounded-xl border-2 ${
       next > 0 ? "border-orange-500 bg-white text-orange-700" : "border-slate-200 bg-slate-50 text-slate-700"
     } text-sm sm:text-base font-extrabold focus:outline-none focus:border-orange-500`;
   }
   const card = document.getElementById(`mio-doc-card-${docId}`);
   if (card) {
-    card.className = `border rounded-2xl p-3 sm:p-3.5 shadow-xs transition flex items-center justify-between gap-2.5 ${
+    card.className = `border rounded-2xl p-3 sm:p-3.5 shadow-xs transition flex items-center justify-between gap-2 overflow-hidden ${
       next > 0 ? "border-orange-400 bg-orange-50/30 ring-1 ring-orange-200" : "border-slate-200 bg-white"
     }`;
   }
@@ -1043,7 +1052,13 @@ async function submitMioEntries() {
 async function loadMioHistory() {
   const s = document.getElementById("mio-hist-start").value;
   const e = document.getElementById("mio-hist-end").value;
-  const data = await apiFetch(`./api/mio/history?start_date=${encodeURIComponent(s)}&end_date=${encodeURIComponent(e)}`);
+  let data;
+  try {
+    data = await apiFetch(`./api/mio/history?start_date=${encodeURIComponent(s)}&end_date=${encodeURIComponent(e)}`);
+  } catch (err) {
+    showToast(err.message || "Failed to load history", "error");
+    return;
+  }
   const k = data.kpis;
   document.getElementById("mio-hist-kpis").innerHTML = [
     { label: "Total Exium Rx", val: k.total_rx, sub: "Selected period", cls: "text-slate-900" },
@@ -1128,6 +1143,10 @@ function setRhDateOffset(days) {
 }
 
 async function loadRhQueue(rxDate) {
+  if (state.rhDate !== rxDate) {
+    state.rhExpanded = {};
+    state.rhTerritoryDocs = {};
+  }
   state.rhDate = rxDate;
   const today = localDateStr();
   const yest = offsetDateStr(-1);
@@ -1140,7 +1159,13 @@ async function loadRhQueue(rxDate) {
       ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white cursor-pointer"
       : "px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer";
 
-  const data = await apiFetch(`./api/rh/queue?date=${encodeURIComponent(rxDate)}`);
+  let data;
+  try {
+    data = await apiFetch(`./api/rh/queue?date=${encodeURIComponent(rxDate)}`);
+  } catch (err) {
+    showToast(err.message || "Failed to load region queue", "error");
+    return;
+  }
   state.rhQueueData = data;
   state.rhEditBuffers = {};
 
@@ -1425,12 +1450,16 @@ function addDoctorToRhEdit(terrSap, docId) {
 }
 
 async function quickApproveMio(terrSap) {
-  await apiFetch("./api/rh/approve-mio", {
-    method: "POST",
-    body: JSON.stringify({ sap_area_code: terrSap, rx_date: state.rhDate }),
-  });
-  showToast("Approved all doctors for this MIO.");
-  await loadRhQueue(state.rhDate);
+  try {
+    await apiFetch("./api/rh/approve-mio", {
+      method: "POST",
+      body: JSON.stringify({ sap_area_code: terrSap, rx_date: state.rhDate }),
+    });
+    showToast("Approved all doctors for this MIO.");
+    await loadRhQueue(state.rhDate);
+  } catch (err) {
+    showToast(err.message || "Approval failed", "error");
+  }
 }
 
 async function saveEditsAndApproveMio(terrSap) {
@@ -1440,24 +1469,32 @@ async function saveEditsAndApproveMio(terrSap) {
     rx_count: parseInt(cnt, 10) || 0,
   }));
   const note = document.getElementById(`rh-note-${terrSap}`)?.value || "";
-  await apiFetch("./api/rh/approve-mio", {
-    method: "POST",
-    body: JSON.stringify({ sap_area_code: terrSap, rx_date: state.rhDate, edits, rh_note: note }),
-  });
-  state.rhExpanded[terrSap] = false;
-  showToast("Saved edits and approved MIO submission.");
-  await loadRhQueue(state.rhDate);
+  try {
+    await apiFetch("./api/rh/approve-mio", {
+      method: "POST",
+      body: JSON.stringify({ sap_area_code: terrSap, rx_date: state.rhDate, edits, rh_note: note }),
+    });
+    state.rhExpanded[terrSap] = false;
+    showToast("Saved edits and approved MIO submission.");
+    await loadRhQueue(state.rhDate);
+  } catch (err) {
+    showToast(err.message || "Failed to save edits", "error");
+  }
 }
 
 async function approveAllPendingInRegion() {
   const pending = state.rhQueueData?.kpis?.pending_mios || 0;
   if (!pending) return;
-  const res = await apiFetch("./api/rh/approve-all-pending", {
-    method: "POST",
-    body: JSON.stringify({ rx_date: state.rhDate }),
-  });
-  showToast(`Approved ${res.approved_count} MIO submissions!`);
-  await loadRhQueue(state.rhDate);
+  try {
+    const res = await apiFetch("./api/rh/approve-all-pending", {
+      method: "POST",
+      body: JSON.stringify({ rx_date: state.rhDate }),
+    });
+    showToast(`Approved ${res.approved_count} MIO submissions!`);
+    await loadRhQueue(state.rhDate);
+  } catch (err) {
+    showToast(err.message || "Batch approval failed", "error");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1569,6 +1606,13 @@ function setReportPeriod(mode, autoLoad = true) {
   if (autoLoad) loadReports();
 }
 
+function onCustomReportDateApply() {
+  document.querySelectorAll(".rep-prd-pill").forEach((b) => {
+    b.className = "rep-prd-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 cursor-pointer";
+  });
+  loadReports();
+}
+
 function buildReportQueryParams() {
   const p = new URLSearchParams({
     start_date: document.getElementById("rep-start-date").value,
@@ -1606,8 +1650,18 @@ function setReportSubTab(tab) {
 
 async function loadReports() {
   const qs = buildReportQueryParams().toString();
-  const data = await apiFetch(`./api/reports/overview?${qs}`);
+  let data;
+  try {
+    data = await apiFetch(`./api/reports/overview?${qs}`);
+  } catch (err) {
+    showToast(err.message || "Failed to load report", "error");
+    return;
+  }
   state.repData = data;
+  if (data.start_date && data.end_date) {
+    document.getElementById("rep-start-date").value = data.start_date;
+    document.getElementById("rep-end-date").value = data.end_date;
+  }
 
   const k = data.kpis;
   document.getElementById("rep-kpis").innerHTML = [
@@ -1801,7 +1855,13 @@ async function loadReportDoctors() {
   if (tier) p.set("tier", tier);
   if (search) p.set("search", search);
 
-  const data = await apiFetch(`./api/reports/doctors?${p.toString()}`);
+  let data;
+  try {
+    data = await apiFetch(`./api/reports/doctors?${p.toString()}`);
+  } catch (err) {
+    showToast(err.message || "Failed to load doctors report", "error");
+    return;
+  }
   const docs = data.doctors || [];
   const el = document.getElementById("rep-doctors-table");
   if (!docs.length) {
@@ -1848,11 +1908,18 @@ async function loadReportDoctors() {
 }
 
 async function openTerrDetailModal(sapAreaCode) {
-  const s = document.getElementById("rep-start-date").value;
-  const e = document.getElementById("rep-end-date").value;
-  const data = await apiFetch(
-    `./api/reports/territory-detail?sap_area_code=${encodeURIComponent(sapAreaCode)}&start_date=${encodeURIComponent(s)}&end_date=${encodeURIComponent(e)}`
-  );
+  let s = document.getElementById("rep-start-date").value;
+  let e = document.getElementById("rep-end-date").value;
+  if (s && e && s > e) [s, e] = [e, s];
+  let data;
+  try {
+    data = await apiFetch(
+      `./api/reports/territory-detail?sap_area_code=${encodeURIComponent(sapAreaCode)}&start_date=${encodeURIComponent(s)}&end_date=${encodeURIComponent(e)}`
+    );
+  } catch (err) {
+    showToast(err.message || "Failed to load territory details", "error");
+    return;
+  }
   const t = data.territory;
   document.getElementById("td-modal-title").textContent = `${t.name} — ${t.mio_name}`;
   document.getElementById("td-modal-sub").textContent = `${t.region_name} • RH: ${t.rh_name} • ${formatDisplayDate(s)} to ${formatDisplayDate(e)}`;

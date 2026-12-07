@@ -756,7 +756,7 @@ def api_rh_approve_mio(user: dict):
                             edited_flag = 1
                 else:
                     if prev_row:
-                        doc_edited = 1 if (new_cnt != prev_row["mio_rx_count"]) else prev_row["edited_by_rh"]
+                        doc_edited = 1 if (new_cnt != prev_row["mio_rx_count"]) else 0
                         if doc_edited:
                             edited_flag = 1
                         conn.execute("""
