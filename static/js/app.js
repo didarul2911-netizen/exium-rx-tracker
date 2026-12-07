@@ -295,10 +295,10 @@ async function lookupSapNow() {
   listEl.innerHTML = matches
     .map(
       (m, idx) => `
-      <button type="button" onclick='selectCandidateByIdx(${idx})' class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-orange-500 bg-white hover:bg-orange-50/40 transition flex items-center justify-between gap-3 cursor-pointer">
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${escapeHtml(m.emp_name)} <span class="text-[10px] font-bold text-orange-600 ml-1">${escapeHtml(m.role_label)}</span></div>
-          <div class="text-[11px] text-slate-500 truncate">${escapeHtml(m.emp_desig)} &bull; ${escapeHtml(m.hierarchy)}</div>
+      <button type="button" onclick='selectCandidateByIdx(${idx})' class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-orange-500 bg-white hover:bg-orange-50/40 transition flex items-center justify-between gap-3 cursor-pointer overflow-hidden">
+        <div class="flex-1 min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold text-slate-900 break-words">${escapeHtml(m.emp_name)} <span class="text-[10px] font-bold text-orange-600 ml-1 whitespace-nowrap">${escapeHtml(m.role_label)}</span></div>
+          <div class="text-[11px] text-slate-500 break-words leading-snug mt-0.5">${escapeHtml(m.emp_desig)} &bull; ${escapeHtml(m.hierarchy)}</div>
         </div>
         <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold flex-shrink-0">Select</span>
       </button>`
@@ -902,15 +902,13 @@ function renderMioDoctors() {
           : "";
 
       return `
-      <div id="mio-doc-card-${d.id}" class="border rounded-2xl p-3 sm:p-3.5 shadow-xs transition flex items-center justify-between gap-2.5 ${activeCard}">
+      <div id="mio-doc-card-${d.id}" class="border rounded-2xl p-3 sm:p-3.5 shadow-xs transition flex items-center justify-between gap-2 overflow-hidden ${activeCard}">
         <div class="min-w-0 flex-1 space-y-1">
-          <div class="flex items-start justify-between gap-1">
-            <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug truncate">${escapeHtml(d.doctor_name)}</h4>
-          </div>
-          <div class="text-[11px] font-semibold text-slate-600 truncate">
+          <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words">${escapeHtml(d.doctor_name)}</h4>
+          <div class="text-[11px] font-semibold text-slate-600 leading-snug break-words">
             ${escapeHtml(d.degrees || "-")}${d.specialty ? ` &bull; ${escapeHtml(d.specialty)}` : ""}
           </div>
-          <div class="text-[10px] text-slate-400 truncate">${escapeHtml(d.chamber || "Chamber N/A")}</div>
+          <div class="text-[10px] text-slate-400 leading-snug break-words">${escapeHtml(d.chamber || "Chamber N/A")}</div>
           <div class="flex flex-wrap items-center gap-1 pt-0.5">
             ${renderExiumBadges(d)}
             ${prevBadge}
@@ -919,9 +917,9 @@ function renderMioDoctors() {
         </div>
 
         <div class="flex items-center gap-1 flex-shrink-0">
-          <button type="button" ${isApproved ? "disabled" : ""} onclick="stepMioCount(${d.id}, -1)" class="w-10 h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:scale-95 text-slate-800 font-extrabold text-lg flex items-center justify-center disabled:opacity-40 cursor-pointer">-</button>
-          <input type="number" min="0" max="999" inputmode="numeric" ${isApproved ? "readonly" : ""} id="mio-inp-${d.id}" value="${cnt}" onfocus="this.select()" oninput="setMioCount(${d.id}, this.value)" class="w-12 sm:w-14 h-10 text-center rounded-xl border-2 ${cnt > 0 ? "border-orange-500 bg-white text-orange-700" : "border-slate-200 bg-slate-50 text-slate-700"} text-sm sm:text-base font-extrabold focus:outline-none focus:border-orange-500">
-          <button type="button" ${isApproved ? "disabled" : ""} onclick="stepMioCount(${d.id}, 1)" class="w-10 h-10 rounded-xl bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-extrabold text-lg flex items-center justify-center disabled:opacity-40 cursor-pointer">+</button>
+          <button type="button" ${isApproved ? "disabled" : ""} onclick="stepMioCount(${d.id}, -1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:scale-95 text-slate-800 font-extrabold text-lg flex items-center justify-center disabled:opacity-40 cursor-pointer">-</button>
+          <input type="number" min="0" max="999" inputmode="numeric" ${isApproved ? "readonly" : ""} id="mio-inp-${d.id}" value="${cnt}" onfocus="this.select()" oninput="setMioCount(${d.id}, this.value)" class="w-11 sm:w-14 h-9 sm:h-10 text-center rounded-xl border-2 ${cnt > 0 ? "border-orange-500 bg-white text-orange-700" : "border-slate-200 bg-slate-50 text-slate-700"} text-sm sm:text-base font-extrabold focus:outline-none focus:border-orange-500">
+          <button type="button" ${isApproved ? "disabled" : ""} onclick="stepMioCount(${d.id}, 1)" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-extrabold text-lg flex items-center justify-center disabled:opacity-40 cursor-pointer">+</button>
         </div>
       </div>`;
     })
@@ -1273,8 +1271,8 @@ function renderRhQueue() {
 
       return `
       <div class="bg-white border ${cardBorder} rounded-2xl shadow-xs overflow-hidden">
-        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
+        <div class="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-1 min-w-0">
             <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-extrabold text-sm flex items-center justify-center overflow-hidden flex-shrink-0">
               ${
                 !window.EXIUM_STATIC_MODE && m.mio_sap && m.mio_sap !== "0"
@@ -1282,25 +1280,25 @@ function renderRhQueue() {
                   : escapeHtml(getInitials(m.mio_name))
               }
             </div>
-            <div class="min-w-0">
+            <div class="flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
-                <h3 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(m.mio_name)}</h3>
+                <h3 class="text-sm font-extrabold text-slate-900 break-words">${escapeHtml(m.mio_name)}</h3>
                 ${statusPill}
                 ${editedTag}
               </div>
-              <p class="text-xs font-bold text-slate-600 truncate">${escapeHtml(m.territory_name)} <span class="font-normal text-slate-400">&bull; ${escapeHtml(m.mio_desig)}</span></p>
-              <p class="text-[11px] text-slate-400 mt-0.5">
+              <p class="text-xs font-bold text-slate-600 break-words mt-0.5">${escapeHtml(m.territory_name)} <span class="font-normal text-slate-400">&bull; ${escapeHtml(m.mio_desig)}</span></p>
+              <p class="text-[11px] text-slate-400 mt-0.5 break-words">
                 ${m.status === "not_submitted" ? "No Rx submitted yet" : `${m.doctor_count} Doctors &bull; Submitted ${m.submitted_at || ""}`}
               </p>
             </div>
           </div>
 
-          <div class="flex items-center justify-between sm:justify-end gap-3 flex-shrink-0">
+          <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-shrink-0">
             <div class="text-left sm:text-right mr-1">
               <div class="text-[10px] font-bold uppercase text-slate-400">Exium Rx</div>
               <div class="text-lg font-extrabold ${m.total_rx > 0 ? "text-orange-600" : "text-slate-400"}">${m.total_rx}</div>
             </div>
-            <div class="flex items-center gap-2">${primaryActions}</div>
+            <div class="flex flex-wrap items-center gap-2">${primaryActions}</div>
           </div>
         </div>
 
@@ -1333,10 +1331,10 @@ function renderRhExpandedPanel(m) {
       const curVal = buf[docId] !== undefined ? buf[docId] : d.rx_count || 0;
       const mioVal = d.mio_rx_count || 0;
       return `
-      <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-2">
+      <div class="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-2 overflow-hidden">
         <div class="min-w-0 flex-1">
-          <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(d.doctor_name)}</div>
-          <div class="text-[11px] text-slate-500 truncate">${escapeHtml(d.degrees || "-")} &bull; ${escapeHtml(d.specialty || "-")}</div>
+          <div class="text-xs font-extrabold text-slate-900 break-words">${escapeHtml(d.doctor_name)}</div>
+          <div class="text-[11px] text-slate-500 break-words">${escapeHtml(d.degrees || "-")} &bull; ${escapeHtml(d.specialty || "-")}</div>
           <div class="flex flex-wrap items-center gap-1 mt-1">
             ${renderExiumBadges(d)}
             <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600">MIO Input: ${mioVal}</span>
@@ -1344,7 +1342,7 @@ function renderRhExpandedPanel(m) {
         </div>
         <div class="flex items-center gap-1 flex-shrink-0">
           <button type="button" onclick="stepRhEdit('${escapeHtml(m.territory_sap)}', ${docId}, -1)" class="w-9 h-9 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-extrabold text-base cursor-pointer">-</button>
-          <input type="number" min="0" max="999" inputmode="numeric" id="rh-edit-inp-${escapeHtml(m.territory_sap)}-${docId}" value="${curVal}" onfocus="this.select()" oninput="setRhEdit('${escapeHtml(m.territory_sap)}', ${docId}, this.value)" class="w-12 h-9 text-center rounded-lg border-2 border-orange-400 bg-white text-sm font-extrabold text-slate-900">
+          <input type="number" min="0" max="999" inputmode="numeric" id="rh-edit-inp-${escapeHtml(m.territory_sap)}-${docId}" value="${curVal}" onfocus="this.select()" oninput="setRhEdit('${escapeHtml(m.territory_sap)}', ${docId}, this.value)" class="w-11 sm:w-12 h-9 text-center rounded-lg border-2 border-orange-400 bg-white text-sm font-extrabold text-slate-900">
           <button type="button" onclick="stepRhEdit('${escapeHtml(m.territory_sap)}', ${docId}, 1)" class="w-9 h-9 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-base cursor-pointer">+</button>
         </div>
       </div>`;
@@ -1352,16 +1350,16 @@ function renderRhExpandedPanel(m) {
     .join("");
 
   return `
-  <div class="border-t border-slate-200 bg-slate-50 p-4 space-y-3">
+  <div class="border-t border-slate-200 bg-slate-50 p-3.5 sm:p-4 space-y-3">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <span class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Review &amp; Edit Doctors (${escapeHtml(m.territory_name)})</span>
-      <input type="text" id="rh-add-doc-search-${escapeHtml(m.territory_sap)}" oninput="searchRhTerritoryDoctor('${escapeHtml(m.territory_sap)}', this.value)" placeholder="+ Add another doctor from this territory..." class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold sm:w-72">
+      <input type="text" id="rh-add-doc-search-${escapeHtml(m.territory_sap)}" oninput="searchRhTerritoryDoctor('${escapeHtml(m.territory_sap)}', this.value)" placeholder="+ Add another doctor from this territory..." class="w-full sm:w-72 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold">
     </div>
     <div id="rh-add-doc-results-${escapeHtml(m.territory_sap)}" class="space-y-1.5"></div>
     <div class="space-y-2">${rowsHtml || `<p class="text-xs text-slate-500">No doctors entered yet. Search above to add a doctor.</p>`}</div>
     <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-200">
-      <input type="text" id="rh-note-${escapeHtml(m.territory_sap)}" value="${escapeHtml(m.rh_note || "")}" placeholder="Optional approval note..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
-      <button type="button" onclick="saveEditsAndApproveMio('${escapeHtml(m.territory_sap)}')" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold shadow-sm cursor-pointer">
+      <input type="text" id="rh-note-${escapeHtml(m.territory_sap)}" value="${escapeHtml(m.rh_note || "")}" placeholder="Optional approval note..." class="flex-1 min-w-0 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+      <button type="button" onclick="saveEditsAndApproveMio('${escapeHtml(m.territory_sap)}')" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold shadow-sm cursor-pointer flex-shrink-0">
         Save &amp; Approve All
       </button>
     </div>
@@ -1741,7 +1739,7 @@ function buildSummaryTableHtml(rows, level) {
   }
   const headLabel = level === "territory" ? "MIO" : level === "region" ? "Regional Head" : level === "zone" ? "Zonal Head" : "Divisional Head";
   return `
-  <table class="w-full text-left border-collapse text-xs">
+  <table class="w-full min-w-[620px] text-left border-collapse text-xs">
     <thead>
       <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-500 uppercase">
         <th class="py-2.5 px-3">${escapeHtml(level)}</th>
@@ -1812,7 +1810,7 @@ async function loadReportDoctors() {
   }
 
   el.innerHTML = `
-  <table class="w-full text-left border-collapse text-xs">
+  <table class="w-full min-w-[740px] text-left border-collapse text-xs">
     <thead>
       <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-500 uppercase">
         <th class="py-2.5 px-3">Doctor</th>

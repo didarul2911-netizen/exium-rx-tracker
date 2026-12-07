@@ -1,4 +1,4 @@
-const CACHE_NAME = "exium-rx-v2";
+const CACHE_NAME = "exium-rx-v3";
 const SHELL_ASSETS = [
   "./",
   "./manifest.webmanifest",

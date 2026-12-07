@@ -44,7 +44,7 @@ input[type=number] {
 
 @media (max-width: 767px) {
   .mobile-workspace-pad {
-    padding-bottom: 136px;
+    padding-bottom: 168px;
   }
 }
 
