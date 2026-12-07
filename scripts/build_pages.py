@@ -73,7 +73,10 @@ def build_docs(conn: sqlite3.Connection):
     )
 
     # docs/index.html with STATIC_MODE enabled
-    default_cloud_url = os.environ.get("EXIUM_DEFAULT_CLOUD_URL", "").strip()
+    default_cloud_url = os.environ.get(
+        "EXIUM_DEFAULT_CLOUD_URL",
+        "https://script.google.com/macros/s/AKfycbzp0W_mjC3vUnzSzaa-ii-LPdibgmrvuzGVp2Mai8OdcQANIy59sGddbV4ZRpkOmZWH/exec",
+    ).strip()
     with open(os.path.join(BASE_DIR, "templates", "index.html"), "r", encoding="utf-8") as f:
         html_src = f.read()
     html_out = html_src.replace(

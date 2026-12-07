@@ -38,6 +38,8 @@ def main():
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             ctx = browser.new_context(viewport={"width": 390, "height": 844})
+            # Prevent test writes from reaching the live production Google Sheet
+            ctx.add_init_script("Object.defineProperty(window, 'EXIUM_DEFAULT_CLOUD_URL', { get: () => '', set: () => {} });")
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
             page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)

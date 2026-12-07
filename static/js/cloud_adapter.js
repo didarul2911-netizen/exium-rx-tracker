@@ -525,6 +525,11 @@
         const res = await gasGet({ action: "rh_queue", region_sap: currentUser.region_sap, rx_date: rxDate });
         subs = res.submissions || [];
         otherPending = res.other_pending_dates || [];
+        const localMap = getLocalSubs();
+        subs.forEach((s) => {
+          localMap[`${s.rx_date}|${s.sap_area_code}`] = s;
+        });
+        saveLocalSubs(localMap);
       } else {
         const allLocal = await fetchSubmissionsScoped({ region_sap: currentUser.region_sap });
         subs = allLocal.filter((s) => s.rx_date === rxDate);
